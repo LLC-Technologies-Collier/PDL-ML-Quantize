@@ -1,0 +1,8 @@
+Changes
+lib/PDL/ML/Quantize.pm
+LICENSE
+Makefile.PL
+MANIFEST
+MANIFEST.SKIP
+README.md
+t/00-load.t
