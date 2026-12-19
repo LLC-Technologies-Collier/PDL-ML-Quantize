@@ -7,3 +7,7 @@ MANIFEST.SKIP
 README.md
 t/00-load.t
 t/01-quantize.t
+lib/PDL/ML/Quantize/Calibrator.pm
+lib/PDL/ML/Quantize/AWQ.pm
+lib/PDL/ML/Quantize/NVFP4.pm
+t/02-awq-nvfp4-calibration.t
