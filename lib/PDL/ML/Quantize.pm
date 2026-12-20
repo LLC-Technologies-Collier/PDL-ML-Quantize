@@ -5,12 +5,14 @@ use strict;
 use warnings;
 use Carp qw(croak);
 use Exporter qw(import);
+use POSIX qw(floor);
 use PDL::LiteF;
 
 our $VERSION = '0.015';
 our @EXPORT_OK = qw(
   to_bf16 from_bf16
   to_fp16 from_fp16
+  to_fp8_e4m3
   quantize_int8 dequantize_int8
   quantize_fp8_e4m3 dequantize_fp8_e4m3
   quantize_nvfp4 dequantize_nvfp4
@@ -32,7 +34,9 @@ sub to_bf16 {
     $bits += 0x7FFF + $lsb;
     push @u16, ($bits >> 16) & 0xFFFF;
   }
-  return ushort(\@u16)->reshape($f->dims);
+  my $out = ushort(\@u16)->reshape($f->dims);
+  $out->sethdr({ logical_dtype => 'bf16' });
+  return $out;
 }
 
 sub from_bf16 {
@@ -95,7 +99,9 @@ sub to_fp16 {
   my ($p) = @_;
   my $f = float($p)->sever;
   my @h = map { _f32_to_f16_bits($_) } $f->flat->list;
-  return ushort(\@h)->reshape($f->dims);
+  my $out = ushort(\@h)->reshape($f->dims);
+  $out->sethdr({ logical_dtype => 'f16' });
+  return $out;
 }
 
 sub from_fp16 {
@@ -131,7 +137,7 @@ sub _f32_to_fp8_e4m3 {
   my $av = abs($v);
   return $sign if $av == 0;
   $av = 448.0 if $av > 448.0;
-  my $exp = int(log($av) / log(2));
+  my $exp = floor(log($av) / log(2));
   my $biased = $exp + 7;
   if ($biased <= 0) {
     my $m = int($av / (2.0 ** -9) + 0.5);
@@ -157,15 +163,27 @@ sub _fp8_e4m3_to_f32 {
   return $sign * (1.0 + $mant / 8.0) * (2.0 ** ($exp - 7));
 }
 
+sub to_fp8_e4m3 {
+  my ($p) = @_;
+  my $f = float($p)->make_physical;
+  my @vals = unpack('f*', ${ $f->get_dataref });
+  my @q = map { _f32_to_fp8_e4m3($_) } @vals;
+  my $out = PDL->zeroes(PDL::byte(), $f->dims);
+  ${ $out->get_dataref } = pack('C*', @q);
+  $out->upd_data;
+  $out->sethdr({ logical_dtype => 'fp8_e4m3' });
+  return $out;
+}
+
 sub quantize_fp8_e4m3 {
   my ($p) = @_;
   my $f = float($p);
   my $amax = $f->abs->max->sclr;
   my $scale = ($amax > 0) ? ($amax / 448.0) : 1.0;
-  my @q = map { _f32_to_fp8_e4m3($_ / $scale) } $f->flat->list;
+  my $q = to_fp8_e4m3($f / $scale);
   return {
     format => 'fp8_e4m3',
-    data   => byte(\@q)->reshape($f->dims),
+    data   => $q,
     scale  => float($scale),
     shape  => [ $f->dims ],
   };

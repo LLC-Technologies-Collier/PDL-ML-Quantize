@@ -10,4 +10,7 @@ t/01-quantize.t
 lib/PDL/ML/Quantize/Calibrator.pm
 lib/PDL/ML/Quantize/AWQ.pm
 lib/PDL/ML/Quantize/NVFP4.pm
+lib/PDL/ML/Quantize/Checkpoint.pm
+bin/pdl-ml-quantize
 t/02-awq-nvfp4-calibration.t
+t/03-checkpoint-export.t
