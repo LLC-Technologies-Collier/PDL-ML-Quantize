@@ -42,17 +42,35 @@ sub from_bf16 {
   return float(\@f32)->reshape($u->dims);
 }
 
-# --- FP16 (IEEE 754 binary16) ---
+# --- FP16 (IEEE 754 binary16, round-to-nearest-even) ---
 sub _f32_to_f16_bits {
   my ($v) = @_;
-  my $b = unpack('L', pack('f', $v));
+  my $b    = unpack('L', pack('f', $v));
   my $sign = ($b >> 16) & 0x8000;
-  my $exp  = (($b >> 23) & 0xFF) - 127 + 15;
+  my $raw_e = ($b >> 23) & 0xFF;
   my $mant = $b & 0x007FFFFF;
-  return $sign | 0x7E00 if (($b >> 23) & 0xFF) == 0xFF && $mant != 0; # NaN
+  return $sign | 0x7E00 if $raw_e == 0xFF && $mant != 0; # NaN
+  my $exp = $raw_e - 127 + 15;
   return $sign | 0x7C00 if $exp >= 31; # Inf / overflow
-  return $sign          if $exp <= 0;  # Zero / underflow
-  return $sign | ($exp << 10) | (($mant + 0x1000) >> 13);
+  if ($exp <= 0) {
+    return $sign if $exp < -10; # Underflow to signed zero
+    $mant |= 0x00800000;
+    my $shift = 14 - $exp;
+    my $half  = 1 << ($shift - 1);
+    my $lsb   = ($mant >> $shift) & 1;
+    my $rem   = $mant & ((1 << $shift) - 1);
+    my $val   = ($mant >> $shift) + ($rem > $half || ($rem == $half && $lsb) ? 1 : 0);
+    return $sign | $val;
+  }
+  my $lsb = ($mant >> 13) & 1;
+  my $rem = $mant & 0x1FFF;
+  my $mh  = ($mant >> 13) + ($rem > 0x1000 || ($rem == 0x1000 && $lsb) ? 1 : 0);
+  if ($mh >= 0x0400) {
+    $mh = 0;
+    $exp++;
+  }
+  return $sign | 0x7C00 if $exp >= 31;
+  return $sign | ($exp << 10) | $mh;
 }
 
 sub _f16_bits_to_f32 {
