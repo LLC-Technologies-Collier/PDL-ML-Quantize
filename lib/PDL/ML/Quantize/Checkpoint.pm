@@ -142,10 +142,10 @@ sub _raw_to_float_pdl {
         return $p;
     }
     if ($dtype eq 'BF16') {
-        my $f = @pdims ? PDL->zeroes(PDL::float(), @pdims) : PDL->zeroes(PDL::float());
-        ${ $f->get_dataref } = pack('V*', map { $_ << 16 } unpack('v*', $raw));
-        $f->upd_data;
-        return $f;
+        my $u = @pdims ? PDL->zeroes(PDL::ushort(), @pdims) : PDL->zeroes(PDL::ushort());
+        ${ $u->get_dataref } = $raw;
+        $u->upd_data;
+        return from_bf16($u);
     }
     if ($dtype eq 'F16') {
         my $u = @pdims ? PDL->zeroes(PDL::ushort(), @pdims) : PDL->zeroes(PDL::ushort());
