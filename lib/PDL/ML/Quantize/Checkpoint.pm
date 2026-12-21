@@ -400,8 +400,9 @@ sub quantize_checkpoint {
     my $has_lm_head = exists $entries->{'lm_head.weight'} ? 1 : 0;
     my $embed_quantized = 0;
     my $embed_untied_entry;
-    my $n_quantized = 0;
-    my $n_copied    = 0;
+    my $n_quantized         = 0;
+    my $n_copied            = 0;
+    my $has_unquantized_2d  = 0;
 
     for my $key (sort keys %{$entries}) {
         my $entry = $entries->{$key};
@@ -493,6 +494,9 @@ sub quantize_checkpoint {
             _write_entry_raw($dfh, \%out_header, \$offset, $key, $dtype, $c_shape, $raw);
         }
         $n_copied++;
+        if (scalar(@{$c_shape}) == 2 && $key =~ /\.weight\z/x && !_is_multimodal_key($key)) {
+            $has_unquantized_2d = 1;
+        }
     }
 
     # Untie lm_head.weight in F16 when embed_tokens is quantized and lm_head was absent
@@ -501,6 +505,7 @@ sub quantize_checkpoint {
         my $wf  = _raw_to_float_pdl($raw, $embed_untied_entry->{dtype}, $embed_untied_entry->{shape});
         my $f16 = to_fp16($wf);
         _write_entry_pdl($dfh, \%out_header, \$offset, 'lm_head.weight', 'F16', $f16);
+        $has_unquantized_2d = 1;
         $config->{tie_word_embeddings} = JSON::PP::false;
         if (ref($config->{text_config}) eq 'HASH') {
             $config->{text_config}{tie_word_embeddings} = JSON::PP::false;
@@ -527,7 +532,9 @@ sub quantize_checkpoint {
 
     my %algos_seen = map { $_->{quant_algo} => 1 } values %quantized_layers;
     my @algo_list  = sort keys %algos_seen;
-    my $top_algo   = scalar(@algo_list) > 1 ? 'MIXED_PRECISION' : ($algo_list[0] // 'NONE');
+    my $top_algo   = (scalar(@algo_list) > 1 || (scalar(@algo_list) == 1 && $has_unquantized_2d))
+        ? 'MIXED_PRECISION'
+        : ($algo_list[0] // 'NONE');
 
     my $quant_cfg = {
         quant_algo          => $top_algo,

@@ -161,4 +161,29 @@ subtest 'Checkpoint export: NVFP4 + sharded index' => sub {
     is_deeply $hdr->{'model.layers.0.self_attn.q_proj.weight_scale_2'}{shape}, [], 'NVFP4 weight_scale_2 is scalar';
 };
 
+subtest 'Checkpoint export: single algo with unquantized 2D weight emits MIXED_PRECISION' => sub {
+    my $tmp = tempdir(CLEANUP => 1);
+    my $in  = File::Spec->catdir($tmp, 'in');
+    my $out = File::Spec->catdir($tmp, 'out');
+    mkdir($in) or die $!;
+
+    wsafetensors(File::Spec->catfile($in, 'model.safetensors'), {
+        'model.embed_tokens.weight'              => to_bf16(PDL->random(float, 64, 16)),
+        'model.layers.0.self_attn.q_proj.weight' => to_bf16(PDL->random(float, 64, 32)),
+    }, { format => 'pt' });
+    open my $cfh, '>:raw', File::Spec->catfile($in, 'config.json') or die $!;
+    print {$cfh} '{"model_type":"llama","tie_word_embeddings":true}';
+    close $cfh;
+
+    my $res = quantize_checkpoint(
+        model_dir    => $in,
+        output_dir   => $out,
+        quantization => 'nvfp4',
+    );
+    is $res->{quant_algo}, 'MIXED_PRECISION', 'top-level quant_algo is MIXED_PRECISION when embed_tokens/lm_head left unquantized';
+    my $hfq = _slurp_json(File::Spec->catfile($out, 'hf_quant_config.json'));
+    is $hfq->{quantization}{quant_algo}, 'MIXED_PRECISION', 'hf_quant_config records MIXED_PRECISION';
+    ok !exists $hfq->{quantization}{quantized_layers}{'model.embed_tokens'}, 'unquantized embed_tokens omitted from quantized_layers';
+};
+
 done_testing;
