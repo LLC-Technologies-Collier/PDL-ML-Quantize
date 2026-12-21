@@ -42,18 +42,168 @@ my %DTYPE_ELEM_SIZE = (
     I8      => 1,
 );
 
-sub _slurp_json {
+sub _slurp_raw {
     my ($path) = @_;
     open my $fh, '<:raw', $path or croak "Cannot open '$path': $!";
     local $/;
     my $raw = <$fh>;
     close $fh;
-    return decode_json($raw);
+    return $raw;
+}
+
+sub _slurp_json {
+    my ($path) = @_;
+    return decode_json(_slurp_raw($path));
+}
+
+sub _json_path_key {
+    my (@parts) = @_;
+    return join('/', map { length($_) . ':' . $_ } @parts);
+}
+
+sub _extract_json_float_literals {
+    my ($raw) = @_;
+    my %floats;
+    my $pos = 0;
+    my $len = length($raw);
+
+    my $skip_ws = sub {
+        pos($raw) = $pos;
+        $pos = $+[0] if $raw =~ /\G[ \t\r\n]+/gcx;
+        return;
+    };
+
+    my $parse_val;
+    $parse_val = sub {
+        my (@path) = @_;
+        $skip_ws->();
+        return if $pos >= $len;
+        pos($raw) = $pos;
+        if ($raw =~ /\G\{/gcx) {
+            $pos = $+[0];
+            $skip_ws->();
+            pos($raw) = $pos;
+            if ($raw =~ /\G\}/gcx) {
+                $pos = $+[0];
+                return;
+            }
+            while ($pos < $len) {
+                $skip_ws->();
+                pos($raw) = $pos;
+                last unless $raw =~ /\G("(?:\\.|[^"\\])*")/gcx;
+                my $k_raw = $1;
+                $pos = $+[0];
+                my $key = decode_json('[' . $k_raw . ']')->[0];
+                $skip_ws->();
+                pos($raw) = $pos;
+                last unless $raw =~ /\G:/gcx;
+                $pos = $+[0];
+                $parse_val->(@path, 'k:' . $key);
+                $skip_ws->();
+                pos($raw) = $pos;
+                if ($raw =~ /\G,/gcx) {
+                    $pos = $+[0];
+                    next;
+                }
+                if ($raw =~ /\G\}/gcx) {
+                    $pos = $+[0];
+                }
+                last;
+            }
+            return;
+        }
+        if ($raw =~ /\G\[/gcx) {
+            $pos = $+[0];
+            $skip_ws->();
+            pos($raw) = $pos;
+            if ($raw =~ /\G\]/gcx) {
+                $pos = $+[0];
+                return;
+            }
+            my $idx = 0;
+            while ($pos < $len) {
+                $parse_val->(@path, 'i:' . $idx);
+                $idx++;
+                $skip_ws->();
+                pos($raw) = $pos;
+                if ($raw =~ /\G,/gcx) {
+                    $pos = $+[0];
+                    next;
+                }
+                if ($raw =~ /\G\]/gcx) {
+                    $pos = $+[0];
+                }
+                last;
+            }
+            return;
+        }
+        if ($raw =~ /\G"(?:\\.|[^"\\])*"/gcx) {
+            $pos = $+[0];
+            return;
+        }
+        if ($raw =~ /\G(?:true|false|null)/gcx) {
+            $pos = $+[0];
+            return;
+        }
+        if ($raw =~ /\G(-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)/gcx) {
+            my $num = $1;
+            $pos = $+[0];
+            if ($num =~ /[.eE]/x) {
+                $floats{_json_path_key(@path)} = $num;
+            }
+            return;
+        }
+        return;
+    };
+
+    $parse_val->();
+    undef $parse_val;
+    return \%floats;
+}
+
+sub _encode_json_preserving {
+    my ($val, $floats, $enc, $depth, @path) = @_;
+    my $r = ref($val);
+    if ($r eq 'HASH') {
+        my @keys = sort keys %{$val};
+        return '{}' unless @keys;
+        my $pad  = '  ' x ($depth + 1);
+        my $cpad = '  ' x $depth;
+        my @items = map {
+            $pad . $enc->encode($_) . ': '
+                . _encode_json_preserving($val->{$_}, $floats, $enc, $depth + 1, @path, 'k:' . $_)
+        } @keys;
+        return "{\n" . join(",\n", @items) . "\n" . $cpad . '}';
+    }
+    if ($r eq 'ARRAY') {
+        my $n = scalar @{$val};
+        return '[]' unless $n;
+        my $pad  = '  ' x ($depth + 1);
+        my $cpad = '  ' x $depth;
+        my @items = map {
+            $pad . _encode_json_preserving($val->[$_], $floats, $enc, $depth + 1, @path, 'i:' . $_)
+        } 0 .. ($n - 1);
+        return "[\n" . join(",\n", @items) . "\n" . $cpad . ']';
+    }
+    my $out = $enc->encode($val);
+    if (defined $val && !$r && $out !~ /\A"/x) {
+        my $pk = _json_path_key(@path);
+        if (exists $floats->{$pk} && $val == (0 + $floats->{$pk})) {
+            return $floats->{$pk};
+        }
+    }
+    return $out;
 }
 
 sub _spew_json {
-    my ($path, $data) = @_;
-    my $json = JSON::PP->new->utf8->canonical->pretty->encode($data);
+    my ($path, $data, $float_literals) = @_;
+    my $json;
+    if (defined $float_literals && %{$float_literals}) {
+        my $enc = JSON::PP->new->utf8(1)->allow_nonref(1);
+        $json = _encode_json_preserving($data, $float_literals, $enc, 0) . "\n";
+    } else {
+        $json = JSON::PP->new->utf8->canonical->pretty->encode($data);
+    }
     open my $fh, '>:raw', $path or croak "Cannot write '$path': $!";
     print {$fh} $json or croak "Write failed on '$path': $!";
     close $fh or croak "Close failed on '$path': $!";
@@ -233,10 +383,12 @@ sub quantize_checkpoint {
         calibrator                   => $args{calibrator},
     );
 
-    my $config_path = File::Spec->catfile($model_dir, 'config.json');
+    my $config_path   = File::Spec->catfile($model_dir, 'config.json');
     croak "Missing config.json in '$model_dir'" unless -f $config_path;
-    my $config  = _slurp_json($config_path);
-    my $entries = _load_input_index($model_dir);
+    my $config_raw    = _slurp_raw($config_path);
+    my $config_floats = _extract_json_float_literals($config_raw);
+    my $config        = decode_json($config_raw);
+    my $entries       = _load_input_index($model_dir);
 
     make_path($output_dir) unless -d $output_dir;
     my $tmp_data = File::Spec->catfile($output_dir, 'model.safetensors.data.tmp');
@@ -395,7 +547,7 @@ sub quantize_checkpoint {
         $config->{quantization_config} = $quant_cfg;
     }
 
-    _spew_json(File::Spec->catfile($output_dir, 'config.json'), $config);
+    _spew_json(File::Spec->catfile($output_dir, 'config.json'), $config, $config_floats);
 
     for my $fname (@COPY_FILES) {
         my $src = File::Spec->catfile($model_dir, $fname);

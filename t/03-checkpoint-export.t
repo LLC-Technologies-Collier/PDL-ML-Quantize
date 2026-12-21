@@ -70,7 +70,7 @@ subtest 'Checkpoint export: W4A16_AWQ + FP8 embeddings + untied lm_head' => sub 
     }, { format => 'pt' });
 
     open my $cfh, '>:raw', File::Spec->catfile($in, 'config.json') or die $!;
-    print {$cfh} encode_json({ model_type => 'gemma4', tie_word_embeddings => JSON::PP::true });
+    print {$cfh} '{"model_type":"gemma4","tie_word_embeddings":true,"text_config":{"final_logit_softcapping":30.0,"attention_dropout":0.0,"rope_theta":1000000.0,"scales":[1.0,2]}}';
     close $cfh;
     open my $tfh, '>:raw', File::Spec->catfile($in, 'tokenizer.json') or die $!;
     print {$tfh} '{}';
@@ -118,6 +118,14 @@ subtest 'Checkpoint export: W4A16_AWQ + FP8 embeddings + untied lm_head' => sub 
 
     my $ocfg = _slurp_json(File::Spec->catfile($out, 'config.json'));
     ok !$ocfg->{tie_word_embeddings}, 'tie_word_embeddings set false after untying';
+    open my $ocfh, '<:raw', File::Spec->catfile($out, 'config.json') or die $!;
+    local $/;
+    my $ocfg_raw = <$ocfh>;
+    close $ocfh;
+    like $ocfg_raw, qr/"final_logit_softcapping":\s*30\.0\b/x, 'final_logit_softcapping preserved as float 30.0';
+    like $ocfg_raw, qr/"attention_dropout":\s*0\.0\b/x, 'attention_dropout preserved as float 0.0';
+    like $ocfg_raw, qr/"rope_theta":\s*1000000\.0\b/x, 'rope_theta preserved as float 1000000.0';
+    like $ocfg_raw, qr/"scales":\s*\[\s*1\.0,\s*2\s*\]/x, 'array float 1.0 and int 2 preserved';
 };
 
 subtest 'Checkpoint export: NVFP4 + sharded index' => sub {
