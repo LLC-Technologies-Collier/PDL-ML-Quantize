@@ -8,7 +8,7 @@ use Exporter 'import';
 use PDL::LiteF;
 use PDL::ML::Quantize qw(to_fp16 from_fp16);
 
-our $VERSION = '0.015';
+our $VERSION = '0.016';
 
 our @EXPORT_OK = qw(
     search_awq_scales

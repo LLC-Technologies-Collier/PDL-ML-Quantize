@@ -1,5 +1,10 @@
 Revision history for PDL-ML-Quantize
 
+0.016  2026-12-21
+        - Fix FP16 mantissa carry-out, RTNE rounding, and subnormals in _f32_to_f16_bits, and vectorize BF16/FP16/FP8 conversions.
+        - Add streaming ModelOpt-compatible checkpoint exporter (quantize_checkpoint()), FP8 scale packing, MIXED_PRECISION emission, and JSON float literal preservation.
+        - Require PDL::IO::Safetensors >= 0.017 for low-precision dtypes.
+
 0.015  2026-12-19
         - Add streaming Calibrator, vectorized AWQ INT4, and Blackwell NVFP4 E2M1 quantization.
 

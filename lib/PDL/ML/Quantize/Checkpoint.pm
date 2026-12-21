@@ -15,7 +15,7 @@ use PDL::ML::Quantize qw(to_fp16 from_fp16 from_bf16 quantize_fp8_e4m3);
 use PDL::ML::Quantize::AWQ qw(search_awq_scales quantize_awq_int4_modelopt);
 use PDL::ML::Quantize::NVFP4 qw(quantize_nvfp4_modelopt);
 
-our $VERSION   = '0.015';
+our $VERSION   = '0.016';
 our @EXPORT_OK = qw(quantize_checkpoint);
 
 my @COPY_FILES = qw(

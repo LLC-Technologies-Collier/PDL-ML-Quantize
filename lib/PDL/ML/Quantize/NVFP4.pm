@@ -8,7 +8,7 @@ use Exporter 'import';
 use PDL::LiteF;
 use PDL::ML::Quantize qw(to_fp8_e4m3);
 
-our $VERSION = '0.015';
+our $VERSION = '0.016';
 
 our @EXPORT_OK = qw(
     quantize_nvfp4

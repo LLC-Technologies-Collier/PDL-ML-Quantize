@@ -8,7 +8,7 @@ use Exporter qw(import);
 use POSIX qw(floor);
 use PDL::LiteF;
 
-our $VERSION = '0.015';
+our $VERSION = '0.016';
 our @EXPORT_OK = qw(
   to_bf16 from_bf16
   to_fp16 from_fp16
