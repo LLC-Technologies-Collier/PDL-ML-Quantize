@@ -13,7 +13,7 @@ WriteMakefile(
   EXE_FILES        => ['bin/pdl-ml-quantize'],
   PREREQ_PM        => {
     'PDL'                  => '2.093',
-    'PDL::IO::Safetensors' => '0.015',
+    'PDL::IO::Safetensors' => '0.017',
     'JSON::PP'             => '0',
   },
   TEST_REQUIRES => { 'Test::More' => '0.96' },
