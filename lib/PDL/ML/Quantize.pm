@@ -321,7 +321,7 @@ sub _fp4_e2m1_to_f32 {
   return ($n & 0x8) ? -$v : $v;
 }
 
-# --- NVFP4 (Blackwell / Thor: E2M1 nibbles + FP8 E4M3 per-16-elem scales + FP32 tensor scale) ---
+# --- NVFP4 (Blackwell / Thor: E2M1 nibbles + FP8 E4M3 per-16-elem scales + FP32 ndarray scale) ---
 sub quantize_nvfp4 {
   my ($p) = @_;
   my $f = float($p);

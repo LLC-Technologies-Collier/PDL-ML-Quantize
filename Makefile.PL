@@ -1,6 +1,7 @@
 use strict;
 use warnings;
 use ExtUtils::MakeMaker;
+use PDL::Core::Dev;
 
 WriteMakefile(
   NAME          => 'PDL::ML::Quantize',
@@ -11,7 +12,11 @@ WriteMakefile(
   LICENSE       => 'perl_5',
   MIN_PERL_VERSION => '5.016',
   EXE_FILES        => ['bin/pdl-ml-quantize'],
-  PREREQ_PM        => {
+  CONFIGURE_REQUIRES => {
+        'ExtUtils::MakeMaker' => '6.52',
+        'PDL'                 => '2.093',
+    },
+    PREREQ_PM        => {
     'PDL'                  => '2.093',
     'PDL::IO::Safetensors' => '0.017',
     'JSON::PP'             => '0',
@@ -25,3 +30,10 @@ WriteMakefile(
     },
   },
 );
+
+{
+    package MY;
+    sub postamble {
+        return PDL::Core::Dev->can('pdldoc_add') ? PDL::Core::Dev::pdldoc_add() : '';
+    }
+}

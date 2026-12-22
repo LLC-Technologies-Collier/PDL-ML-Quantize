@@ -28,7 +28,7 @@ PDL::ML::Quantize::NVFP4 - Vectorized Blackwell NVFP4 (E2M1 + dual-level scaling
 
 =head1 DESCRIPTION
 
-Implements NVIDIA Blackwell NVFP4 quantization with per-tensor FP32
+Implements NVIDIA Blackwell NVFP4 quantization with per-ndarray FP32
 macro-scaling, block-16 FP8-range micro-scales, E2M1 codebook mapping,
 and 2-values-per-byte nibble packing using vectorized C<PDL> ops.
 
@@ -56,11 +56,11 @@ sub _encode_e2m1_mag {
 my $E2M1_LUT = float([ 0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0 ]);
 
 sub quantize_nvfp4 {
-    my ($tensor, %opts) = @_;
-    croak 'PDL ndarray required' unless defined $tensor && ref($tensor) && $tensor->isa('PDL');
+    my ($ndarray, %opts) = @_;
+    croak 'PDL ndarray required' unless defined $ndarray && ref($ndarray) && $ndarray->isa('PDL');
 
-    my @orig_dims = $tensor->dims;
-    my $flat      = $tensor->float->flat;
+    my @orig_dims = $ndarray->dims;
+    my $flat      = $ndarray->float->flat;
     my $nelem     = $flat->nelem;
     croak 'non-empty PDL ndarray required' unless $nelem > 0;
     my $n_blocks  = int(($nelem + $BLOCK_SIZE - 1) / $BLOCK_SIZE);
@@ -68,13 +68,13 @@ sub quantize_nvfp4 {
     my $padded    = $pad > 0 ? $flat->append(zeroes(float, $pad)) : $flat;
 
     my $amax         = $opts{amax} // abs($padded)->max->sclr;
-    my $tensor_scale = nvfp4_tensor_scale($amax);
-    $tensor_scale    = 1e-12 if $tensor_scale < 1e-12;
+    my $ndarray_scale = nvfp4_tensor_scale($amax);
+    $ndarray_scale    = 1e-12 if $ndarray_scale < 1e-12;
 
     my $blocks      = $padded->reshape($BLOCK_SIZE, $n_blocks);
     my $blk_amax    = abs($blocks)->maximum; # (n_blocks)
-    my $block_scale = ($blk_amax / ($E2M1_MAX * $tensor_scale))->clip(1e-6, $FP8_E4M3_MAX);
-    my $eff_scale   = ($block_scale * $tensor_scale)->dummy(0, 1);
+    my $block_scale = ($blk_amax / ($E2M1_MAX * $ndarray_scale))->clip(1e-6, $FP8_E4M3_MAX);
+    my $eff_scale   = ($block_scale * $ndarray_scale)->dummy(0, 1);
 
     my $scaled = $blocks / $eff_scale;
     my $sign   = ($scaled < 0)->byte << 3;
@@ -88,7 +88,7 @@ sub quantize_nvfp4 {
     my %res = (
         data         => $packed,
         block_scales => $block_scale->float->sever,
-        tensor_scale => $tensor_scale,
+        tensor_scale => $ndarray_scale,
         block_size   => $BLOCK_SIZE,
         orig_dims    => \@orig_dims,
         nelem        => $nelem,
@@ -103,7 +103,7 @@ sub dequantize_nvfp4 {
     my ($qobj) = @_;
     my $packed       = $qobj->{data};
     my $block_scales = $qobj->{block_scales};
-    my $tensor_scale = $qobj->{tensor_scale};
+    my $ndarray_scale = $qobj->{tensor_scale};
     my $nelem        = $qobj->{nelem};
     my $orig_dims    = $qobj->{orig_dims};
     my $n_blocks     = $block_scales->nelem;
@@ -118,7 +118,7 @@ sub dequantize_nvfp4 {
     $vals->where($sign) *= -1.0;
 
     my $blocks = $vals->reshape($BLOCK_SIZE, $n_blocks);
-    my $out    = ($blocks * ($block_scales * $tensor_scale)->dummy(0, 1))->flat;
+    my $out    = ($blocks * ($block_scales * $ndarray_scale)->dummy(0, 1))->flat;
     $out = $out->slice([0, $nelem - 1])->sever if $out->nelem > $nelem;
     return $out->reshape(@$orig_dims)->sever;
 }

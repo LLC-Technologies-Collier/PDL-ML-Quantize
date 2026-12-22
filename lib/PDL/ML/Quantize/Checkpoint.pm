@@ -345,7 +345,7 @@ sub _is_ple_embedding_key {
 sub _write_entry_raw {
     my ($dfh, $header, $offset_ref, $name, $dtype, $c_shape, $raw) = @_;
     my $len = length($raw);
-    print {$dfh} $raw or croak "Failed writing tensor '$name': $!";
+    print {$dfh} $raw or croak "Failed writing ndarray '$name': $!";
     $header->{$name} = {
         dtype        => $dtype,
         shape        => [ map { int($_) } @{$c_shape} ],
