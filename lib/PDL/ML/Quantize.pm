@@ -211,10 +211,13 @@ sub dequantize_int8 {
   return float($qt->{data}) * float($qt->{scale});
 }
 
-# --- FP8 E4M3 (1 sign, 4 exp bias=7, 3 mant, max=448.0) ---
+# --- FP8 E4M3 (1 sign, 4 exp bias=7, 3 mant, max=448.0, 0x7F/0xFF=NaN) ---
 sub _f32_to_fp8_e4m3 {
   my ($v) = @_;
-  my $sign = $v < 0 ? 0x80 : 0;
+  my $raw  = unpack('L', pack('f', $v));
+  my $sign = ($raw >> 24) & 0x80;
+  my $raw_e = ($raw >> 23) & 0xFF;
+  return $sign | 0x7F if $raw_e == 0xFF; # NaN or Inf -> e4m3fn NaN
   my $av = abs($v);
   return $sign if $av == 0;
   $av = 448.0 if $av > 448.0;
@@ -237,7 +240,10 @@ sub _fp8_e4m3_to_f32 {
   my $sign = ($b & 0x80) ? -1.0 : 1.0;
   my $exp  = ($b >> 3) & 0x0F;
   my $mant = $b & 0x07;
-  return 0.0 if $exp == 0 && $mant == 0;
+  if ($exp == 15 && $mant == 7) {
+    return unpack('f', pack('L', ($b & 0x80) ? 0xFFC00000 : 0x7FC00000));
+  }
+  return ($b & 0x80) ? -0.0 : 0.0 if $exp == 0 && $mant == 0;
   if ($exp == 0) {
     return $sign * ($mant / 8.0) * (2.0 ** -6);
   }
