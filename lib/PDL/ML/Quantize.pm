@@ -281,6 +281,11 @@ sub to_fp8_e4m3 {
     $out->where($sub) .= ($sign->where($sub) | $ms)->byte;
   }
 
+  my $is_nan_or_inf = (($b & 0x7F800000) == 0x7F800000);
+  if ($is_nan_or_inf->any) {
+    $out->where($is_nan_or_inf) .= ($sign->where($is_nan_or_inf) | 0x7F)->byte;
+  }
+
   $out->sethdr({ logical_dtype => 'fp8_e4m3' });
   return $out;
 }
