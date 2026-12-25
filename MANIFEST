@@ -14,3 +14,4 @@ bin/pdl-ml-quantize
 t/02-awq-nvfp4-calibration.t
 t/03-checkpoint-export.t
 t/04-fp8-e4m3-specials.t
+t/pdldoc.t

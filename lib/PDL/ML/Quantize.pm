@@ -584,6 +584,219 @@ C<BF16>, C<FP16>, C<FP8 E4M3>, NVIDIA Blackwell C<NVFP4> (E2M1 with
 FP8 E4M3 micro-block scales), OCP C<MXFP4> (E2M1 with E8M0 scales),
 symmetric C<INT8>, and GGML C<Q4_0>/C<Q8_0>.
 
+=head1 FUNCTIONS
+
+Nothing is exported by default. Input is converted to C<float> first.
+
+The C<quantize_*> functions return a hashref, to be passed to the matching
+C<dequantize_*> function. It has C<format>, C<data>, and C<shape> (the original
+dimensions), and the scales that are described for each function. In the formats
+with blocks, a block is a run of consecutive elements in PDL order, first
+dimension first, and the hashref also has C<block_size> and C<nelem>. Two 4-bit
+values are packed in each byte, the first in the low half.
+
+=head2 to_bf16
+
+=for ref
+
+Convert to bfloat16 bits.
+
+=for usage
+
+    my $bits = to_bf16($x);
+
+Returns a C<ushort> ndarray of the bits, with C<logical_dtype> set to C<bf16> in
+its header. Rounds to nearest, ties to even.
+
+=head2 from_bf16
+
+=for ref
+
+Convert bfloat16 bits to float.
+
+=for usage
+
+    my $x = from_bf16($bits);
+
+=head2 to_fp16
+
+=for ref
+
+Convert to half-precision (IEEE 754 binary16) bits.
+
+=for usage
+
+    my $bits = to_fp16($x);
+
+Returns a C<ushort> ndarray of the bits, with C<logical_dtype> set to C<f16> in
+its header. Rounds to nearest, ties to even. Values that are too large become
+infinite.
+
+=head2 from_fp16
+
+=for ref
+
+Convert half-precision (IEEE 754 binary16) bits to float.
+
+=for usage
+
+    my $x = from_fp16($bits);
+
+=head2 to_fp8_e4m3
+
+=for ref
+
+Convert to 8-bit floating-point (E4M3) bits.
+
+=for usage
+
+    my $bits = to_fp8_e4m3($x);
+
+Returns a C<byte> ndarray of the bits, with C<logical_dtype> set to C<fp8_e4m3> in
+its header. Values beyond 448, the largest that the format can hold, become 448
+with their sign. No scaling is done: see L</quantize_fp8_e4m3>.
+
+=head2 quantize_int8
+
+=for ref
+
+Quantize to 8-bit integers with one scale.
+
+=for usage
+
+    my $q = quantize_int8($x);
+
+C<data> is an C<sbyte> ndarray from -127 to 127, and C<scale> is what to multiply
+it by.
+
+=head2 dequantize_int8
+
+=for ref
+
+Undo quantize_int8, as far as its precision allows.
+
+=for usage
+
+    my $x = dequantize_int8($q);
+
+=head2 quantize_fp8_e4m3
+
+=for ref
+
+Quantize to 8-bit floating point (E4M3) with one scale.
+
+=for usage
+
+    my $q = quantize_fp8_e4m3($x);
+
+C<data> has the bits as from L</to_fp8_e4m3>, and C<scale> is what to multiply the
+values by.
+
+=head2 dequantize_fp8_e4m3
+
+=for ref
+
+Undo quantize_fp8_e4m3, as far as its precision allows.
+
+=for usage
+
+    my $x = dequantize_fp8_e4m3($q);
+
+=head2 quantize_nvfp4
+
+=for ref
+
+Quantize to NVIDIA's 4-bit floating-point format (NVFP4).
+
+=for usage
+
+    my $q = quantize_nvfp4($x);
+
+Each block of 16 elements has an 8-bit floating-point (E4M3) scale in
+C<block_scales>, and C<tensor_scale> applies to all of them.
+L<PDL::ML::Quantize::NVFP4> has a faster version, with a slightly different
+hashref.
+
+=head2 dequantize_nvfp4
+
+=for ref
+
+Undo quantize_nvfp4, as far as its precision allows.
+
+=for usage
+
+    my $x = dequantize_nvfp4($q);
+
+=head2 quantize_mxfp4
+
+=for ref
+
+Quantize to the Open Compute Project's 4-bit floating-point format (MXFP4).
+
+=for usage
+
+    my $q = quantize_mxfp4($x);
+
+Each block of 32 elements has a power of two as its scale. C<scales> holds the
+exponents plus 127.
+
+=head2 dequantize_mxfp4
+
+=for ref
+
+Undo quantize_mxfp4, as far as its precision allows.
+
+=for usage
+
+    my $x = dequantize_mxfp4($q);
+
+=head2 quantize_q4_0
+
+=for ref
+
+Quantize to 4-bit integers in blocks, with GGML's Q4_0 value range.
+
+=for usage
+
+    my $q = quantize_q4_0($x);
+
+Each block of 32 elements has a half-precision scale in C<scales>. The integers
+have 8 added to them. The scales are kept apart from the data, so C<data> is not
+in the byte order of a GGML file.
+
+=head2 dequantize_q4_0
+
+=for ref
+
+Undo quantize_q4_0, as far as its precision allows.
+
+=for usage
+
+    my $x = dequantize_q4_0($q);
+
+=head2 quantize_q8_0
+
+=for ref
+
+Quantize to 8-bit integers in blocks, with GGML's Q8_0 value range.
+
+=for usage
+
+    my $q = quantize_q8_0($x);
+
+Each block of 32 elements has a half-precision scale in C<scales>. The scales are
+kept apart from the data, so C<data> is not in the byte order of a GGML file.
+
+=head2 dequantize_q8_0
+
+=for ref
+
+Undo quantize_q8_0, as far as its precision allows.
+
+=for usage
+
+    my $x = dequantize_q8_0($q);
+
 =head1 COPYRIGHT AND LICENSE
 
 Copyright (c) 2026 by Google LLC.

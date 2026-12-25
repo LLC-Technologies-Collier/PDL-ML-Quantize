@@ -605,4 +605,65 @@ embeddings with automatic C<lm_head.weight> untying), and writes
 C<model.safetensors>, C<hf_quant_config.json>, and an updated C<config.json>
 suitable for TensorRT Edge-LLM.
 
+=head1 FUNCTIONS
+
+=head2 quantize_checkpoint
+
+=for ref
+
+Quantize a model directory in Hugging Face format into a new directory.
+
+=for usage
+
+    my $result = quantize_checkpoint(
+        model_dir    => '/srv/models/gemma',
+        output_dir   => '/srv/models/gemma-nvfp4',
+        quantization => 'nvfp4',
+    );
+
+C<model_dir> and C<output_dir> are required. The options are:
+
+=over 4
+
+=item C<quantization>
+
+C<int4_awq> (the default), C<nvfp4>, C<fp8>, or C<fp16>. Weights whose size does
+not fit the format are copied.
+
+=item C<group_size>
+
+Input features per scale for C<int4_awq>, 128 by default.
+
+=item C<calibrator>
+
+A L<PDL::ML::Quantize::Calibrator> with observations by layer name, for
+C<int4_awq>. Without it no activations are taken into account.
+
+=item C<token_embedding_quantization>, C<ple_embedding_quantization>
+
+C<fp8> quantizes the token embeddings or the per-layer embeddings. The default is
+C<none>.
+
+=item C<keep_down_proj_fp16>, C<keep_lm_head_fp16>
+
+Leave C<down_proj> layers and C<lm_head> unquantized. Both are on by default.
+
+=item C<skip_multimodal>
+
+Leave vision and audio weights out of the result.
+
+=item C<cast_unquantized_fp16>
+
+Convert C<BF16> and C<F32> weights that are not quantized to C<F16>.
+
+=item C<require_alignment>
+
+Quantize only weights whose dimensions are both a multiple of this number.
+
+=back
+
+Returns a hashref with C<output_dir>, C<quant_algo>, C<total_bytes>, and the
+numbers of weights that were quantized (C<quantized_layers>) and not
+(C<copied_tensors>).
+
 =cut

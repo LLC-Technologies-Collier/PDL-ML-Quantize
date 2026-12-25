@@ -153,3 +153,65 @@ sub quantize_nvfp4_modelopt {
 }
 
 1;
+
+__END__
+
+=head1 FUNCTIONS
+
+Nothing is exported by default.
+
+=head2 quantize_nvfp4
+
+=for ref
+
+Quantize to NVIDIA's 4-bit floating-point format (NVFP4).
+
+=for usage
+
+    my $q = quantize_nvfp4($x, amax => $amax, fp8_scales => 1);
+
+C<amax> is the largest absolute value to allow for, and is found from C<$x> if it
+is not given. Returns a hashref with C<data> (two values in each C<byte>),
+C<block_scales> (C<float>, one for every 16 elements), C<tensor_scale>,
+C<block_size>, C<orig_dims>, and C<nelem>. With C<fp8_scales> it also has
+C<block_scales_fp8>, the block scales as 8-bit floating-point (E4M3) bits.
+
+This is not the same hashref as L<PDL::ML::Quantize/quantize_nvfp4> returns.
+
+=head2 dequantize_nvfp4
+
+=for ref
+
+Undo quantize_nvfp4, as far as its precision allows.
+
+=for usage
+
+    my $x = dequantize_nvfp4($q);
+
+=head2 quantize_nvfp4_modelopt
+
+=for ref
+
+Quantize weights to NVFP4 in the ModelOpt checkpoint layout.
+
+=for usage
+
+    my $q = quantize_nvfp4_modelopt($weight);
+
+C<$weight> has the dimensions (in_features, out_features), with in_features a
+multiple of 16. Returns a hashref with C<weight>, C<weight_scale> (8-bit
+floating-point bits), C<weight_scale_2> (one C<float>), C<block_size>,
+C<in_features>, and C<out_features>. Takes the option C<amax>, as
+L</quantize_nvfp4> does.
+
+=head2 nvfp4_tensor_scale
+
+=for ref
+
+Return the overall NVFP4 scale for a largest absolute value.
+
+=for usage
+
+    my $scale = nvfp4_tensor_scale($amax);
+
+=cut

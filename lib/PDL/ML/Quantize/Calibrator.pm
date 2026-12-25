@@ -93,3 +93,77 @@ sub reset {
 }
 
 1;
+
+__END__
+
+=head1 METHODS
+
+=head2 new
+
+=for ref
+
+Make a calibrator without observations.
+
+=for usage
+
+    my $calibrator = PDL::ML::Quantize::Calibrator->new;
+
+=head2 observe
+
+=for ref
+
+Add the activations of a layer.
+
+=for usage
+
+    $calibrator->observe('layers.0.mlp', $activations);
+
+The channels are along the first dimension. Only the running totals are kept, not
+the ndarray. Returns the object.
+
+=head2 amax
+
+=for ref
+
+Return the largest absolute value seen in a layer.
+
+=for usage
+
+    my $max = $calibrator->amax('layers.0.mlp');
+
+Dies if nothing was observed for the layer.
+
+=head2 channel_mean_abs
+
+=for ref
+
+Return the mean absolute value of each channel of a layer.
+
+=for usage
+
+    my $mean_abs = $calibrator->channel_mean_abs('layers.0.mlp');
+
+A 1-D C<float> ndarray. Dies if nothing was observed for the layer.
+
+=head2 layers
+
+=for ref
+
+Return the sorted names of the observed layers.
+
+=for usage
+
+    my @names = $calibrator->layers;
+
+=head2 reset
+
+=for ref
+
+Forget the observations of one layer, or of all of them.
+
+=for usage
+
+    $calibrator->reset('layers.0.mlp');
+    $calibrator->reset;
+
+=cut

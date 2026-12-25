@@ -222,3 +222,79 @@ sub dequantize_awq_int4_modelopt {
 }
 
 1;
+
+__END__
+
+=head1 FUNCTIONS
+
+Nothing is exported by default. Weights have the dimensions (in_features,
+out_features). They are quantized to 4-bit integers in groups of C<group_size>
+input features, 128 by default, and each group has its own scale.
+
+=head2 search_awq_scales
+
+=for ref
+
+Find the input scales that lose the least precision.
+
+=for usage
+
+    my $found = search_awq_scales($weight, $mean_abs, group_size => 128, n_grid => 20);
+
+C<$mean_abs> is the mean absolute activation of each input feature, as from
+L<PDL::ML::Quantize::Calibrator/channel_mean_abs>. The scales are this to a power,
+and C<n_grid> + 1 powers from 0 to 1 are tried. C<chunk_rows>, 1024 by default,
+limits the memory used.
+
+Returns a hashref with C<scales>, the power C<alpha>, and C<mse>, the total squared
+error.
+
+=head2 quantize_awq_int4
+
+=for ref
+
+Quantize weights to 4-bit integers.
+
+=for usage
+
+    my $q = quantize_awq_int4($weight, $scales, group_size => 128);
+
+C<$scales> come from L</search_awq_scales>, and C<undef> means no scaling.
+C<group_size> must be even. Returns a hashref for L</dequantize_awq_int4>.
+
+=head2 dequantize_awq_int4
+
+=for ref
+
+Undo quantize_awq_int4, as far as its precision allows.
+
+=for usage
+
+    my $weight = dequantize_awq_int4($q);
+
+=head2 quantize_awq_int4_modelopt
+
+=for ref
+
+Quantize weights to 4-bit integers in the ModelOpt checkpoint layout.
+
+=for usage
+
+    my $q = quantize_awq_int4_modelopt($weight, $scales, group_size => 128);
+
+Returns a hashref with C<weight> (C<byte>, two output features in each),
+C<weight_scale> (C<float>), C<pre_quant_scale> (half-precision bits), C<group_size>,
+C<in_features>, and C<out_features>. The number of output features must be even,
+and the number of input features a multiple of C<group_size>.
+
+=head2 dequantize_awq_int4_modelopt
+
+=for ref
+
+Undo quantize_awq_int4_modelopt, as far as its precision allows.
+
+=for usage
+
+    my $weight = dequantize_awq_int4_modelopt($q);
+
+=cut
